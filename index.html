@@ -28,7 +28,15 @@ main{max-width:1100px;margin:0 auto;padding:18px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px}
 .stat{border-radius:12px;padding:14px 16px;color:#fff}
 .stat b{display:block;font-size:1.7rem}
-.s1{background:#2e7d32}.s2{background:#0277bd}.s3{background:#c62828}
+.s1{background:#2e7d32}.s2{background:#0277bd}.s3{background:#c62828}.s4{background:#00796b}.s5{background:#ef6c00}
+.back{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:10px;padding:8px 18px 8px 12px;margin:0 0 12px;font:inherit;font-weight:700;font-size:1rem;color:#fff;background:var(--g);cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+.back:hover{background:var(--g2)}.back svg{width:20px;height:20px;stroke:#fff;flex:none}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:16px}
+.grid3 h3{margin:0 0 6px;font-size:1.05rem;color:var(--g);text-align:center}
+.chartbox.tall{height:360px}
+tfoot td{font-weight:700;background:var(--gl);border-top:2px solid var(--g2)}
+tr.sel{background:#c8e6c9!important}
+.stats.five{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}.stats.five .stat b{font-size:1.45rem}
 .center{display:flex;flex-direction:column;align-items:center;gap:12px;margin:18px 0}
 .big{height:1.5cm;min-width:min(360px,92%);padding:0 24px;border:0;border-radius:12px;color:#fff;font:inherit;font-size:1.15rem;font-weight:700;cursor:pointer;box-shadow:0 3px 8px rgba(0,0,0,.2)}
 .big:hover{filter:brightness(1.12)}
@@ -73,7 +81,7 @@ tbody tr:nth-child(even){background:#f7fbf6}tr.click{cursor:pointer}tr.click:hov
 .pc .ph{position:relative;width:96px;height:120px;margin:0 auto 8px;border-radius:12px;background:rgba(255,255,255,.25);overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:2.2rem;font-weight:700;border:3px solid #fff}.pc .ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .kv{display:grid;grid-template-columns:160px 1fr;gap:4px 12px}.kv dt{font-weight:700;color:#455a64}.kv dd{margin:0}
 @media print{
- .bar,.modal,#toast,#busy,.noprint,.big,.row{display:none!important}
+ .bar,.modal,#toast,#busy,.noprint,.big,.row,.back{display:none!important}
  body{background:#fff}.hero{min-height:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
  .card{break-inside:avoid;border:1px solid #999}.foot,.stat,th,.pc{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
@@ -114,9 +122,32 @@ tbody tr:nth-child(even){background:#f7fbf6}tr.click{cursor:pointer}tr.click:hov
     <div class="stat s2">เงินออมสมาชิกรวม<b id="stSave">-</b>บาท</div>
     <div class="stat s3">ยอดกู้คงบันทึกรวม<b id="stLoan">-</b>บาท</div>
   </div>
-  <div class="grid2">
-    <div class="card"><h2>รายรับ <span id="hMonth1"></span></h2><div class="chartbox"><canvas id="pieInc"></canvas><div class="empty" id="eInc" style="display:none">ยังไม่มีรายรับเดือนนี้</div></div></div>
-    <div class="card"><h2>รายจ่าย <span id="hMonth2"></span></h2><div class="chartbox"><canvas id="pieExp"></canvas><div class="empty" id="eExp" style="display:none">ยังไม่มีรายจ่ายเดือนนี้</div></div></div>
+  <div class="card" id="sumCard">
+    <h2>สรุปรายรับ–รายจ่ายของกองทุน และเงินออม–เงินกู้ของสมาชิก (ปี 2569–2575)</h2>
+    <div class="row noprint" style="margin-top:0">
+      <label style="margin:0">ปี พ.ศ.</label><select id="sYear" style="max-width:120px" onchange="renderSummary()"></select>
+      <label style="margin:0">เดือน</label><select id="sMonth" style="max-width:180px" onchange="renderSummary()"></select>
+      <button class="btn sm gray" type="button" onclick="loadSummary(true)">โหลดข้อมูลใหม่</button>
+      <span id="sStatus" class="hint" style="margin:0"></span>
+    </div>
+    <div class="sec">ช่วงที่แสดง: <span id="sPer"></span></div>
+    <div class="stats five">
+      <div class="stat s1">รายรับกองทุน<b id="sInc">0</b>บาท</div>
+      <div class="stat s3">รายจ่ายกองทุน<b id="sExp">0</b>บาท</div>
+      <div class="stat s2">คงเหลือ (รายรับ − รายจ่าย)<b id="sNet">0</b>บาท</div>
+      <div class="stat s4">เงินออมสมาชิก (แรกเข้า+ออม)<b id="sSav">0</b>บาท</div>
+      <div class="stat s5">เงินกู้สมาชิก (ทั่วไป+ฉุกเฉิน)<b id="sLoan">0</b>บาท</div>
+    </div>
+    <div class="grid3">
+      <div><h3>รายรับกองทุน</h3><div class="chartbox tall"><canvas id="sPieInc"></canvas></div></div>
+      <div><h3>รายจ่ายกองทุน</h3><div class="chartbox tall"><canvas id="sPieExp"></canvas></div></div>
+      <div><h3>เงินออม–เงินกู้ของสมาชิก</h3><div class="chartbox tall"><canvas id="sPieMem"></canvas></div></div>
+    </div>
+    <div class="hint">เงินแรกเข้า (ค่าธรรมเนียมการสมัคร) และเงินออม ใช้ยอดจากรายรับของกองทุนในแต่ละเดือน ถ้าเดือนใดไม่มี จะใช้ข้อมูลจากทะเบียนสมาชิก · เงินกู้ใช้ข้อมูลจากทะเบียนสมาชิก</div>
+    <div class="sec">สรุปรายเดือน ปี <span id="sYearLbl"></span> <small style="font-weight:400">(กดที่เดือนเพื่อดูกราฟ)</small></div>
+    <div class="tbl"><table><thead><tr><th>เดือน</th><th class="r">รายรับ</th><th class="r">รายจ่าย</th><th class="r">คงเหลือ</th><th class="r">เงินแรกเข้า</th><th class="r">เงินออม</th><th class="r">กู้ทั่วไป</th><th class="r">กู้ฉุกเฉิน</th></tr></thead><tbody id="sMonBody"></tbody><tfoot id="sMonFoot"></tfoot></table></div>
+    <div class="sec">สรุปรายปี 2569–2575 <small style="font-weight:400">(กดที่ปีเพื่อดูกราฟทั้งปี)</small></div>
+    <div class="tbl"><table><thead><tr><th>ปี พ.ศ.</th><th class="r">รายรับ</th><th class="r">รายจ่าย</th><th class="r">คงเหลือ</th><th class="r">เงินแรกเข้า</th><th class="r">เงินออม</th><th class="r">กู้ทั่วไป</th><th class="r">กู้ฉุกเฉิน</th></tr></thead><tbody id="sYrBody"></tbody><tfoot id="sYrFoot"></tfoot></table></div>
   </div>
   <div class="card"><h2>สถานะทางการเงินของกองทุนรวมทุกเดือน</h2><div class="chartbox"><canvas id="barAll"></canvas></div></div>
   <div class="center"><button class="big b-grn" onclick="openManage()">จัดการข้อมูล</button></div>
@@ -127,7 +158,7 @@ tbody tr:nth-child(even){background:#f7fbf6}tr.click{cursor:pointer}tr.click:hov
   <div class="card">
     <h2>ข้อมูลและธุรกรรมของสมาชิก</h2>
     <div class="row" style="margin:0 0 12px"><input id="q" placeholder="ค้นหาชื่อ นามสกุล หรือเลขที่สมาชิก" style="max-width:360px" oninput="renderMembers()"><button class="btn mar" onclick="newMember()">+ เพิ่มสมาชิกใหม่</button></div>
-    <div class="tbl"><table><thead><tr><th>เลขที่</th><th>ชื่อ-นามสกุล</th><th>เบอร์โทร</th><th class="r">รวมเงิน</th><th class="r">กู้ทั่วไป</th><th class="r">กู้ฉุกเฉิน</th></tr></thead><tbody id="memBody"></tbody></table></div>
+    <div class="tbl"><table><thead><tr><th>เลขที่</th><th>ชื่อ-นามสกุล</th><th>เบอร์โทร</th><th class="r">เงินแรกเข้า</th><th class="r">เงินออม</th><th class="r">รวมเงิน</th><th class="r">กู้ทั่วไป</th><th class="r">กู้ฉุกเฉิน</th></tr></thead><tbody id="memBody"></tbody><tfoot id="memFoot"></tfoot></table></div>
   </div>
 </section>
 
@@ -157,12 +188,12 @@ tbody tr:nth-child(even){background:#f7fbf6}tr.click{cursor:pointer}tr.click:hov
   </div>
   <div class="sec">เงินฝากและเงินออม</div>
   <div class="fg">
-    <div><label>เงินฝากครั้งแรก (บาท)</label><input type="number" id="f_dep" min="0" step="0.01" value="0"></div>
+    <div><label>เงินแรกเข้า / เงินฝากครั้งแรก (บาท)</label><input type="number" id="f_dep" min="0" step="0.01" value="0"></div>
     <div><label>เงินออมรายเดือน (บาท)</label><input type="number" id="f_sav" min="0" step="0.01" value="0"></div>
     <div><label>วันที่ออม</label><input type="date" id="f_savd"></div>
     <div><label>รวมเงิน (คำนวณอัตโนมัติ)</label><input id="f_total" readonly></div>
   </div>
-  <div class="hint">รวมเงิน = เงินฝากครั้งแรก + เงินออมรายเดือนสะสม — เมื่อออมเดือนใหม่ ให้แก้จำนวนและวันที่ออม ระบบจะเพิ่มลงประวัติ</div>
+  <div class="hint">รวมเงิน = เงินแรกเข้า + เงินออมรายเดือนสะสม — เมื่อออมเดือนใหม่ ให้แก้จำนวนและวันที่ออม ระบบจะเพิ่มลงประวัติ</div>
   <div class="sec">การกู้</div>
   <div class="fg">
     <div><label>การกู้ทั่วไป (ไม่เกิน 35,000 บาท)</label><input type="number" id="f_loan" min="0" max="35000" step="0.01" value="0"></div>
@@ -211,10 +242,20 @@ tbody tr:nth-child(even){background:#f7fbf6}tr.click{cursor:pointer}tr.click:hov
       <button class="btn noprint mar" id="mUnlock" onclick="unlockMoney()">ป้อนรหัสเพื่อบันทึกข้อมูล</button>
       <a class="btn noprint" id="mSheet" style="display:none;text-decoration:none" target="_blank" rel="noopener">เปิด Google Sheets เดือนนี้</a></div>
   </div>
-  <div class="stats">
+  <div class="stats five">
     <div class="stat s1">รายรับทั้งหมด<b id="mInc">0</b>บาท</div>
     <div class="stat s3">รายจ่ายทั้งหมด<b id="mExp">0</b>บาท</div>
     <div class="stat s2">จำนวนเงินส่งเก็บ (รายรับ − รายจ่าย)<b id="mNet">0</b>บาท</div>
+    <div class="stat s4">เงินออมสมาชิก (แรกเข้า+ออม)<b id="mSav">0</b>บาท</div>
+    <div class="stat s5">เงินกู้สมาชิก (ทั่วไป+ฉุกเฉิน)<b id="mLoan">0</b>บาท</div>
+  </div>
+  <div class="card"><h2>สรุปรายรับ รายจ่าย เงินออม เงินกู้ <span id="mPer"></span></h2>
+    <div class="grid3">
+      <div><h3>รายรับ</h3><div class="chartbox tall"><canvas id="mPieInc"></canvas></div></div>
+      <div><h3>รายจ่าย</h3><div class="chartbox tall"><canvas id="mPieExp"></canvas></div></div>
+      <div><h3>เงินออม–เงินกู้ของสมาชิก</h3><div class="chartbox tall"><canvas id="mPieMem"></canvas></div></div>
+    </div>
+    <div class="hint" id="mMemHint"></div>
   </div>
   <div class="card"><h2>การส่งเก็บเงิน</h2><dl class="kv" id="mHand"></dl></div>
 
@@ -300,7 +341,15 @@ const INC = ['เงินออมสมาชิก','ดอกเบี้ย
 const EXP = ['เงินกู้ให้สมาชิก','ถอนเงินออมคืนสมาชิก','ค่าใช้จ่ายดำเนินงาน','รายจ่ายอื่นๆ'];
 let MEMBERS = [], COMMITTEE = [], CODE = '', EDIT = null, MODE = 'new', MONEY_UNLOCKED = false, CUR = null, gateResolve = null, charts = {};
 
-function go(id) { document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === id)); window.scrollTo(0, 0); if (id === 'v-home') loadDash(); if (id === 'v-members') loadMembers(); if (id === 'v-committee') loadCommittee(); }
+let CURV = 'v-home', HIST = [];
+function go(id, isBack) {
+  if (!isBack && id !== CURV) { const i = HIST.lastIndexOf(id); if (i >= 0) HIST = HIST.slice(0, i); else HIST.push(CURV); }
+  if (id === 'v-home') HIST = [];
+  CURV = id;
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === id)); window.scrollTo(0, 0); if (id === 'v-home') loadDash(); if (id === 'v-members') loadMembers(); if (id === 'v-committee') loadCommittee(); }
+function goBack() { go(HIST.pop() || 'v-home', true); }
+const BACK_BTN = '<button type="button" class="back noprint" onclick="goBack()"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H5M11 5l-7 7 7 7"/></svg>ย้อนกลับ</button>';
+document.querySelectorAll('.view:not(#v-home)').forEach(v => v.insertAdjacentHTML('afterbegin', BACK_BTN));
 function toast(m, bad) { const t = $('toast'); t.textContent = m; t.style.background = bad ? '#c62828' : '#2e7d32'; t.style.display = 'block'; clearTimeout(t._t); t._t = setTimeout(() => t.style.display = 'none', 3500); }
 function busy(b) { $('busy').style.display = b ? 'flex' : 'none'; }
 const fail = e => { busy(false); toast((e && e.message ? e.message : String(e)).replace(/^Error:\s*/, ''), true); };
@@ -342,12 +391,10 @@ function pie(id, emptyId, obj) {
   charts[id] = new Chart($(id), { type: 'pie', data: { labels, datasets: [{ data: labels.map(k => obj[k]), backgroundColor: PAL }] },
     options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: c => ` ${c.label}: ${fm(c.parsed)} บาท` } } } } });
 }
-async function loadDash() {
+async function loadDashMain() {
   try {
     const d = await run('getDashboard');
     $('stMem').textContent = fm(d.memberCount); $('stSave').textContent = fm(d.totalSavings); $('stLoan').textContent = fm(d.totalLoans);
-    $('hMonth1').textContent = $('hMonth2').textContent = '(' + d.current.label + ')';
-    pie('pieInc', 'eInc', d.current.byIncome); pie('pieExp', 'eExp', d.current.byExpense);
     if (charts.barAll) charts.barAll.destroy();
     charts.barAll = new Chart($('barAll'), { type: 'bar', data: { labels: d.overall.map(x => x.label), datasets: [
       { label: 'รายรับ', data: d.overall.map(x => x.income), backgroundColor: '#2e7d32' },
@@ -356,13 +403,141 @@ async function loadDash() {
       options: { maintainAspectRatio: false, scales: { y: { ticks: { callback: v => fm(v) } } }, plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: c => ` ${c.dataset.label}: ${fm(c.parsed.y)} บาท` } } } } });
   } catch (e) { fail(e); }
 }
+async function loadDash() { loadSummary(false); await loadDashMain(); }
+
+// ---------- สรุปรายเดือน / รายปี (ปี 2569–2575) ----------
+const Y0 = 2569, Y1 = 2575;
+const TH_M = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+const KIND = { entry: 'เงินแรกเข้า', saving: 'เงินออม', loan: 'เงินกู้ทั่วไป', emer: 'เงินกู้ฉุกเฉิน' };
+// แปลงวันที่/เดือน เป็น {y: ปี พ.ศ., m: เดือน}
+function ymOf(s) {
+  if (s instanceof Date) return { y: s.getFullYear() + 543, m: s.getMonth() + 1 };
+  s = String(s || ''); let a = s.match(/^(\d{4})-(\d{1,2})/), y, m;
+  if (a) { y = +a[1]; m = +a[2]; } else { a = s.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (!a) return null; y = +a[3]; m = +a[2]; }
+  if (y < 2400) y += 543; return (m >= 1 && m <= 12) ? { y, m } : null;
+}
+async function pool(items, n, fn) {
+  const out = new Array(items.length); let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) { const k = i++; try { out[k] = await fn(items[k]); } catch (e) { out[k] = null; } } }));
+  return out;
+}
+let FUND = {}, FUNDP = null, MTX = [], MTXP = null;
+// รายการรายรับ-รายจ่ายของกองทุนทุกเดือนในปี 2569–2575
+function loadFund(force) {
+  if (force || !FUNDP) FUNDP = (async () => {
+    const ms = await run('getMonths');
+    const want = ms.filter(x => { const p = ymOf(x.ym); return p && p.y >= Y0 && p.y <= Y1; });
+    const res = await pool(want, 4, x => run('getMonth', x.ym));
+    const f = {}; want.forEach((x, i) => { const p = ymOf(x.ym); f[p.y + '-' + p.m] = (res[i] && res[i].entries) || []; });
+    FUND = f; return f;
+  })().catch(e => { FUNDP = null; throw e; });
+  return FUNDP;
+}
+function kindOf(t) {
+  t = String(t || ''); if (/ชำระ|คืน|ถอน|ลบ/.test(t)) return null;
+  if (/แรกเข้า|ครั้งแรก/.test(t)) return 'entry'; if (/ฉุกเฉิน/.test(t)) return 'emer'; if (/กู้/.test(t)) return 'loan'; if (/ออม|ฝาก/.test(t)) return 'saving'; return null;
+}
+// เงินแรกเข้า เงินออม เงินกู้ ของสมาชิก: ใช้ประวัติธุรกรรม ถ้าไม่มีประวัติให้ใช้ข้อมูลในทะเบียนสมาชิก
+function loadMemberTx(force) {
+  if (force || !MTXP) MTXP = (async () => {
+    const mem = await run('getMembers'); MEMBERS = mem; fillDatalist();
+    const logs = await pool(mem, 5, m => run('getMemberLog', m.no));
+    const tx = [];
+    mem.forEach((m, i) => {
+      const got = {};
+      (logs[i] || []).forEach(l => { const k = kindOf(l.type), p = ymOf(l.date), a = +l.amount || 0; if (!k || !p || !a) return; got[k] = 1; tx.push({ y: p.y, m: p.m, k, a }); });
+      const fb = (k, a, d) => { a = +a || 0; const p = ymOf(d); if (!got[k] && a > 0 && p) tx.push({ y: p.y, m: p.m, k, a }); };
+      fb('entry', m.firstDeposit, m.applyDate); fb('saving', (+m.total || 0) - (+m.firstDeposit || 0), m.savingDate || m.applyDate);
+      fb('loan', m.loan, m.loanDate || m.applyDate); fb('emer', m.emer, m.emerDate || m.applyDate);
+    });
+    MTX = tx; return tx;
+  })().catch(e => { MTXP = null; throw e; });
+  return MTXP;
+}
+const catLbl = e => { const c = e.category || 'อื่นๆ'; return (/อื่นๆ/.test(c) && e.detail) ? `${c} (${e.detail})` : c; };
+const isFee = e => /ค่าธรรมเนียม.*สมัคร|แรกเข้า/.test((e.category || '') + ' ' + (e.detail || ''));
+const isSav = e => /ออม/.test(e.category || '') && !/ถอน/.test(e.category || '');
+function aggFund(y, m) {
+  const inc = {}, exp = {}; let ti = 0, te = 0;
+  Object.keys(FUND).forEach(k => { const [yy, mm] = k.split('-').map(Number); if (yy !== y || (m && mm !== m)) return;
+    FUND[k].forEach(e => { const a = +e.amount || 0, c = catLbl(e);
+      if (e.type === 'รายรับ') { inc[c] = (inc[c] || 0) + a; ti += a; } else if (e.type === 'รายจ่าย') { exp[c] = (exp[c] || 0) + a; te += a; } }); });
+  return { inc, exp, ti, te, net: ti - te };
+}
+// เงินแรกเข้า/เงินออม: ใช้ยอดในบัญชีรายรับของกองทุน (แทับ สรุป_ปี-เดือน) ถ้าเดือนนั้นไม่มี ใช้ข้อมูลทะเบียนสมาชิก/noi_log
+// เงินกู้ทั่วไป/ฉุกเฉิน: ใช้ข้อมูลทะเบียนสมาชิก (แท็บ noi)
+function aggMem1(y, m) {
+  const r = { entry: 0, saving: 0, loan: 0, emer: 0 }, mt = { entry: 0, saving: 0 }, lg = { entry: 0, saving: 0 };
+  MTX.forEach(t => { if (t.y !== y || t.m !== m) return; if (t.k in mt) mt[t.k] += t.a; else r[t.k] += t.a; });
+  (FUND[y + '-' + m] || []).forEach(e => { if (e.type !== 'รายรับ') return; const a = +e.amount || 0; if (isFee(e)) lg.entry += a; else if (isSav(e)) lg.saving += a; });
+  r.entry = lg.entry || mt.entry; r.saving = lg.saving || mt.saving; return r;
+}
+function aggMem(y, m) {
+  const r = { entry: 0, saving: 0, loan: 0, emer: 0 };
+  (m ? [m] : [1,2,3,4,5,6,7,8,9,10,11,12]).forEach(i => { const x = aggMem1(y, i); Object.keys(r).forEach(k => r[k] += x[k]); });
+  const o = {}; Object.keys(KIND).forEach(k => o[KIND[k]] = r[k]);
+  return { o, entry: r.entry, saving: r.saving, loan: r.loan, emer: r.emer, sav: r.entry + r.saving, loans: r.loan + r.emer };
+}
+// กราฟวงกลม พร้อมจำนวนเงินและร้อยละในคำอธิบาย
+function pie2(id, obj) {
+  const cv = $(id), box = cv.parentNode; let em = box.querySelector('.empty');
+  if (!em) { em = document.createElement('div'); em.className = 'empty'; em.textContent = 'ไม่มีข้อมูลในช่วงนี้'; box.appendChild(em); }
+  if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+  const labels = Object.keys(obj).filter(k => obj[k] > 0), tot = labels.reduce((s, k) => s + obj[k], 0);
+  em.style.display = labels.length ? 'none' : 'block'; cv.style.display = labels.length ? 'block' : 'none';
+  if (!labels.length) return;
+  const pc = v => (v / tot * 100).toFixed(1) + '%';
+  charts[id] = new Chart(cv, { type: 'pie', data: { labels, datasets: [{ data: labels.map(k => obj[k]), backgroundColor: labels.map((k, i) => PAL[i % PAL.length]), borderColor: '#fff', borderWidth: 2 }] },
+    options: { maintainAspectRatio: false, plugins: {
+      legend: { position: 'bottom', labels: { generateLabels: ch => ch.data.labels.map((t, i) => ({ text: `${t} ${fm(obj[t])} บาท (${pc(obj[t])})`, fillStyle: PAL[i % PAL.length], strokeStyle: '#fff', lineWidth: 1, hidden: !ch.getDataVisibility(i), index: i })) } },
+      tooltip: { callbacks: { label: c => ` ${c.label}: ${fm(c.parsed)} บาท (${pc(c.parsed)})` } } } } });
+}
+function fillSumSel() {
+  if ($('sYear').options.length) return;
+  const now = new Date(), cy = now.getFullYear() + 543, y = Math.min(Y1, Math.max(Y0, cy));
+  let h = ''; for (let i = Y0; i <= Y1; i++) h += `<option value="${i}">${i}</option>`; $('sYear').innerHTML = h; $('sYear').value = y;
+  $('sMonth').innerHTML = '<option value="0">ทั้งปี (สรุปรายปี)</option>' + TH_M.map((n, i) => `<option value="${i + 1}">${n}</option>`).join('');
+  $('sMonth').value = cy === y ? now.getMonth() + 1 : 0;
+}
+async function loadSummary(force) {
+  fillSumSel(); $('sStatus').textContent = 'กำลังโหลดข้อมูลสรุป...'; renderSummary();
+  const r = await Promise.allSettled([loadFund(force), loadMemberTx(force)]);
+  const bad = r.filter(x => x.status === 'rejected');
+  $('sStatus').textContent = bad.length ? 'โหลดข้อมูลบางส่วนไม่สำเร็จ: ' + (bad[0].reason && bad[0].reason.message || bad[0].reason) : '';
+  renderSummary();
+}
+function selSum(y, m) { $('sYear').value = y; $('sMonth').value = m; renderSummary(); $('sumCard').scrollIntoView({ behavior: 'smooth' }); }
+function sumRow(lbl, f, s, cls, click) {
+  return `<tr class="click ${cls || ''}" onclick="${click}"><td>${lbl}</td><td class="r inc">${fm(f.ti)}</td><td class="r exp">${fm(f.te)}</td><td class="r"><b>${fm(f.net)}</b></td><td class="r">${fm(s.entry)}</td><td class="r">${fm(s.saving)}</td><td class="r">${fm(s.loan)}</td><td class="r">${fm(s.emer)}</td></tr>`;
+}
+function sumFoot(lbl, f, s) {
+  return `<tr><td>${lbl}</td><td class="r">${fm(f.ti)}</td><td class="r">${fm(f.te)}</td><td class="r">${fm(f.net)}</td><td class="r">${fm(s.entry)}</td><td class="r">${fm(s.saving)}</td><td class="r">${fm(s.loan)}</td><td class="r">${fm(s.emer)}</td></tr>`;
+}
+function renderSummary() {
+  if (!$('sYear').value) return;
+  const y = +$('sYear').value, m = +$('sMonth').value, f = aggFund(y, m), s = aggMem(y, m);
+  $('sPer').textContent = m ? `เดือน${TH_M[m - 1]} ${y}` : `ทั้งปี ${y}`; $('sYearLbl').textContent = y;
+  $('sInc').textContent = fm(f.ti); $('sExp').textContent = fm(f.te); $('sNet').textContent = fm(f.net); $('sSav').textContent = fm(s.sav); $('sLoan').textContent = fm(s.loans);
+  pie2('sPieInc', f.inc); pie2('sPieExp', f.exp); pie2('sPieMem', s.o);
+  let h = ''; for (let i = 1; i <= 12; i++) h += sumRow(TH_M[i - 1], aggFund(y, i), aggMem(y, i), i === m ? 'sel' : '', `selSum(${y},${i})`);
+  $('sMonBody').innerHTML = h; $('sMonFoot').innerHTML = sumFoot('รวมทั้งปี ' + y, aggFund(y, 0), aggMem(y, 0));
+  h = ''; const tf = { ti: 0, te: 0, net: 0 }, ts = { entry: 0, saving: 0, loan: 0, emer: 0 };
+  for (let i = Y0; i <= Y1; i++) { const a = aggFund(i, 0), b = aggMem(i, 0); h += sumRow(i, a, b, i === y && !m ? 'sel' : '', `selSum(${i},0)`);
+    Object.keys(tf).forEach(k => tf[k] += a[k]); Object.keys(ts).forEach(k => ts[k] += b[k]); }
+  $('sYrBody').innerHTML = h; $('sYrFoot').innerHTML = sumFoot('รวม 2569–2575', tf, ts);
+}
 
 // ---------- รายชื่อสมาชิก ----------
+// เงินออมสะสม = รวมเงินเดิม − เงินแรกเข้า ; รวมเงิน = เงินแรกเข้า + เงินออม
+const savOf = m => Math.max(0, (+m.total || 0) - (+m.firstDeposit || 0));
+const totOf = m => (+m.firstDeposit || 0) + savOf(m);
 function renderMembers() {
   const q = $('q').value.trim();
   const rows = MEMBERS.filter(m => !q || (m.no + m.first + ' ' + m.last).includes(q));
-  $('memBody').innerHTML = rows.length ? rows.map(m => `<tr class="click" onclick="showMember('${esc(m.no)}')"><td>${esc(m.no)}</td><td>${esc(m.prefix + m.first + ' ' + m.last)}</td><td>${esc(m.phone)}</td><td class="r">${fm(m.total)}</td><td class="r">${fm(m.loan)}</td><td class="r">${fm(m.emer)}</td></tr>`).join('')
-    : '<tr><td colspan="6" style="text-align:center;color:#78909c">ไม่พบข้อมูล</td></tr>';
+  $('memBody').innerHTML = rows.length ? rows.map(m => `<tr class="click" onclick="showMember('${esc(m.no)}')"><td>${esc(m.no)}</td><td>${esc(m.prefix + m.first + ' ' + m.last)}</td><td>${esc(m.phone)}</td><td class="r">${fm(m.firstDeposit)}</td><td class="r">${fm(savOf(m))}</td><td class="r"><b>${fm(totOf(m))}</b></td><td class="r">${fm(m.loan)}</td><td class="r">${fm(m.emer)}</td></tr>`).join('')
+    : '<tr><td colspan="8" style="text-align:center;color:#78909c">ไม่พบข้อมูล</td></tr>';
+  const sum = k => rows.reduce((a, m) => a + k(m), 0);
+  $('memFoot').innerHTML = rows.length ? `<tr><td colspan="3">รวม ${fm(rows.length)} คน</td><td class="r">${fm(sum(m => +m.firstDeposit || 0))}</td><td class="r">${fm(sum(savOf))}</td><td class="r">${fm(sum(totOf))}</td><td class="r">${fm(sum(m => +m.loan || 0))}</td><td class="r">${fm(sum(m => +m.emer || 0))}</td></tr>` : '';
 }
 const thumb = (u, sz) => { const m = String(u || '').match(/\/d\/([^/]+)/); return m ? `https://drive.google.com/thumbnail?id=${m[1]}&sz=w${sz || 300}` : ''; };
 async function showMember(no) {
@@ -374,8 +549,8 @@ async function showMember(no) {
   <div class="row" style="margin-top:0">${img(m.photo, 'รูปถ่าย')}${img(m.idcard, 'สำเนาบัตร')}</div>
   <dl class="kv" style="margin-top:12px">
    <dt>วันที่สมัคร</dt><dd>${fd(m.applyDate)}</dd><dt>วันเดือนปีเกิด</dt><dd>${fd(m.birth)}</dd><dt>ที่อยู่</dt><dd>${esc(m.address)}</dd><dt>เบอร์โทร</dt><dd>${esc(m.phone)}</dd>
-   <dt>เงินฝากครั้งแรก</dt><dd>${fm(m.firstDeposit)} บาท</dd><dt>เงินออมล่าสุด</dt><dd>${fm(m.saving)} บาท ${m.savingDate ? '(' + fd(m.savingDate) + ')' : ''}</dd>
-   <dt>รวมเงิน</dt><dd><b>${fm(m.total)} บาท</b></dd>
+   <dt>เงินแรกเข้า</dt><dd>${fm(m.firstDeposit)} บาท</dd><dt>เงินออมสะสม</dt><dd>${fm(savOf(m))} บาท</dd><dt>เงินออมล่าสุด</dt><dd>${fm(m.saving)} บาท ${m.savingDate ? '(' + fd(m.savingDate) + ')' : ''}</dd>
+   <dt>รวมเงิน (แรกเข้า+ออม)</dt><dd><b>${fm(totOf(m))} บาท</b></dd>
    <dt>กู้ทั่วไป</dt><dd>${fm(m.loan)} บาท ${m.loanDate ? '(' + fd(m.loanDate) + ')' : ''}</dd><dt>กู้ฉุกเฉิน</dt><dd>${fm(m.emer)} บาท ${m.emerDate ? '(' + fd(m.emerDate) + ')' : ''}</dd>
    <dt>ผู้ค้ำที่ 1</dt><dd>${esc((m.g1First + ' ' + m.g1Last).trim())} ${m.g1No ? '(เลขที่ ' + esc(m.g1No) + ')' : ''}</dd>
    <dt>ผู้ค้ำที่ 2</dt><dd>${esc((m.g2First + ' ' + m.g2Last).trim())} ${m.g2No ? '(เลขที่ ' + esc(m.g2No) + ')' : ''}</dd>
@@ -445,7 +620,7 @@ $('memForm').addEventListener('submit', async e => {
       g1First: g1[0], g1Last: g1[1], g1No: $('f_g1n').value, g2First: g2[0], g2Last: g2[1], g2No: $('f_g2n').value, note: $('f_note').value.trim(),
       photoFile: await readFile('f_photo'), idFile: await readFile('f_id') };
     const r = await run('saveMember', m, CODE);
-    busy(false); toast('บันทึกลงชีตเรียบร้อย (รวมเงิน ' + fm(r.total) + ' บาท)'); go('v-members');
+    busy(false); MTXP = null; toast('บันทึกลงชีตเรียบร้อย (รวมเงิน ' + fm(r.total) + ' บาท)'); go('v-members');
   } catch (x) { fail(x); }
 });
 
@@ -510,6 +685,13 @@ function renderMonth() {
   const inc = d.entries.filter(e => e.type === 'รายรับ'), exp = d.entries.filter(e => e.type === 'รายจ่าย');
   $('tInc').innerHTML = inc.length ? inc.map(row).join('') : none; $('tExp').innerHTML = exp.length ? exp.map(row).join('') : none;
   const h = d.handover, who = (a, b, c, p) => (h[a] || h[b]) ? `${esc(h[a] + ' ' + h[b])} (เลขที่ ${esc(h[c]) || '-'}) ตำแหน่ง ${esc(h[p]) || '-'}` : '<span style="color:#78909c">ยังไม่ได้บันทึก</span>';
+  const by = t => d.entries.filter(e => e.type === t).reduce((o, e) => { const c = catLbl(e); o[c] = (o[c] || 0) + (+e.amount || 0); return o; }, {});
+  pie2('mPieInc', by('รายรับ')); pie2('mPieExp', by('รายจ่าย'));
+  const p = ymOf($('mSel').value), sel = $('mSel').options[$('mSel').selectedIndex];
+  $('mPer').textContent = sel ? '(' + sel.text + ')' : '';
+  const drawMem = () => { if (!p) return; const s = aggMem(p.y, p.m); $('mSav').textContent = fm(s.sav); $('mLoan').textContent = fm(s.loans); pie2('mPieMem', s.o); };
+  $('mMemHint').textContent = 'กำลังโหลดข้อมูลเงินออม–เงินกู้ของสมาชิก...';
+  Promise.all([loadMemberTx(), loadFund()]).then(() => { $('mMemHint').textContent = ''; drawMem(); }).catch(e => { $('mMemHint').textContent = 'โหลดข้อมูลสมาชิกไม่สำเร็จ'; });
   $('mHand').innerHTML = `<dt>ผู้ส่งเงินเก็บ</dt><dd>${who(0, 1, 2, 3)}</dd><dt>วันที่ส่งเงิน</dt><dd>${fd(h[4]) || '-'}</dd><dt>ผู้รับเงินเก็บ</dt><dd>${who(5, 6, 7, 8)}</dd><dt>วันที่รับเงิน</dt><dd>${fd(h[9]) || '-'}</dd>`;
 }
 function fillCats() { const l = $('e_type').value === 'รายรับ' ? INC : EXP; $('e_cat').innerHTML = l.map(c => `<option>${c}</option>`).join(''); catChange(); }
@@ -517,7 +699,7 @@ function catChange() { const o = /อื่นๆ/.test($('e_cat').value); $('e_
 $('entForm').addEventListener('submit', async e => {
   e.preventDefault(); busy(true);
   try { const r = await run('addEntry', { date: $('e_date').value, type: $('e_type').value, category: $('e_cat').value, detail: $('e_det').value.trim(), amount: +$('e_amt').value, note: $('e_note').value.trim() }, CODE);
-    busy(false); toast('บันทึกลงชีตเรียบร้อย'); $('e_amt').value = $('e_det').value = $('e_note').value = '';
+    busy(false); FUNDP = null; toast('บันทึกลงชีตเรียบร้อย'); $('e_amt').value = $('e_det').value = $('e_note').value = '';
     const ms = await run('getMonths'); $('mSel').innerHTML = ms.map(m => `<option value="${m.ym}">${m.label}</option>`).join(''); $('mSel').value = r.ym; loadMonth(r.ym);
   } catch (x) { fail(x); }
 });
