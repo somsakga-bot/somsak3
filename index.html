@@ -494,10 +494,10 @@ function pie2(id, obj) {
 }
 function fillSumSel() {
   if ($('sYear').options.length) return;
-  const now = new Date(), cy = now.getFullYear() + 543, y = Math.min(Y1, Math.max(Y0, cy));
+  const y = 2569; // ค่าเริ่มต้น: ปี 2569 ทั้งปี
   let h = ''; for (let i = Y0; i <= Y1; i++) h += `<option value="${i}">${i}</option>`; $('sYear').innerHTML = h; $('sYear').value = y;
   $('sMonth').innerHTML = '<option value="0">ทั้งปี (สรุปรายปี)</option>' + TH_M.map((n, i) => `<option value="${i + 1}">${n}</option>`).join('');
-  $('sMonth').value = cy === y ? now.getMonth() + 1 : 0;
+  $('sMonth').value = 0;
 }
 async function loadSummary(force) {
   fillSumSel(); $('sStatus').textContent = 'กำลังโหลดข้อมูลสรุป...'; renderSummary();
