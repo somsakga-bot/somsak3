@@ -677,24 +677,39 @@ $('comForm').addEventListener('submit', async e => {
 // ---------- รายรับรายจ่าย ----------
 $('mSel').innerHTML = ''; document.querySelectorAll('.posSel').forEach(s => s.innerHTML = POS.map(p => `<option>${p}</option>`).join(''));
 bindAC('s_name', 's_no'); bindAC('r_name', 'r_no');
+const monthOpts = ms => '<option value="all">รวมทุกเดือน</option>' + ms.map(m => `<option value="${m.ym}">${m.label}</option>`).join('');
+// รวมรายการรายรับ-รายจ่ายของทุกเดือน ถ้าเดือนใดโหลดไม่สำเร็จจะไม่แสดงยอดรวม
+async function loadAllMonths() {
+  const ms = await run('getMonths');
+  const res = await pool(ms, 4, x => run('getMonth', x.ym));
+  if (res.some(r => !r)) throw new Error('โหลดข้อมูลไม่ครบทุกเดือน กรุณาเลือก "รวมทุกเดือน" อีกครั้ง');
+  const f = {}; ms.forEach((x, i) => { const p = ymOf(x.ym); if (p) f[p.y + '-' + p.m] = res[i].entries || []; });
+  FUND = f; FUNDP = Promise.resolve(f);
+  const sum = k => res.reduce((a, r) => a + (+r[k] || 0), 0);
+  const entries = res.flatMap(r => r.entries || []).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  return { all: true, income: sum('income'), expense: sum('expense'), net: sum('net'), entries, handover: [] };
+}
 async function openMoney(manage) {
   go('v-money'); MONEY_UNLOCKED = !!CODE; applyLock();
   try { const ms = await run('getMonths'); const cur = $('mSel').value || ms[ms.length - 1].ym;
-    $('mSel').innerHTML = ms.map(m => `<option value="${m.ym}">${m.label}</option>`).join(''); $('mSel').value = ms.some(m => m.ym === cur) ? cur : ms[ms.length - 1].ym; await loadMonth($('mSel').value); } catch (e) { fail(e); }
+    $('mSel').innerHTML = monthOpts(ms); $('mSel').value = (cur === 'all' || ms.some(m => m.ym === cur)) ? cur : ms[ms.length - 1].ym; await loadMonth($('mSel').value); } catch (e) { fail(e); }
   if (manage && !CODE) unlockMoney();
 }
 async function unlockMoney() { await needCode(); MONEY_UNLOCKED = true; applyLock(); }
 async function applyLock() {
-  $('mForms').style.display = MONEY_UNLOCKED ? 'block' : 'none'; $('mUnlock').style.display = MONEY_UNLOCKED ? 'none' : 'inline-block'; $('mSheet').style.display = MONEY_UNLOCKED ? 'inline-block' : 'none';
+  $('mForms').style.display = MONEY_UNLOCKED ? 'block' : 'none'; $('mUnlock').style.display = MONEY_UNLOCKED ? 'none' : 'inline-block'; showMonthTools();
   if (MONEY_UNLOCKED) { if (!MEMBERS.length) { try { MEMBERS = await run('getMembers'); fillDatalist(); } catch (e) { } } $('e_date').value = $('e_date').value || today(); fillCats(); $('s_date').value = $('s_date').value || today(); $('r_date').value = $('r_date').value || today(); setSheetLink(); }
 }
-async function setSheetLink() { try { $('mSheet').href = await run('getMonthUrl', CODE, $('mSel').value); } catch (e) { } }
+// โหมดรวมทุกเดือน: ซ่อนปุ่มเปิดชีตและฟอร์มส่งเก็บเงิน ซึ่งต้องทำทีละเดือน
+function showMonthTools() { const all = $('mSel').value === 'all'; $('mSheet').style.display = MONEY_UNLOCKED && !all ? 'inline-block' : 'none'; $('handForm').style.display = all ? 'none' : ''; }
+async function setSheetLink() { if ($('mSel').value === 'all') return; try { $('mSheet').href = await run('getMonthUrl', CODE, $('mSel').value); } catch (e) { } }
 async function loadMonth(ym) {
   busy(true);
-  try { CUR = await run('getMonth', ym); busy(false); renderMonth(); if (MONEY_UNLOCKED) setSheetLink(); } catch (e) { fail(e); }
+  showMonthTools();
+  try { CUR = ym === 'all' ? await loadAllMonths() : await run('getMonth', ym); busy(false); renderMonth(); if (MONEY_UNLOCKED) setSheetLink(); } catch (e) { fail(e); }
 }
 function renderMonth() {
-  const d = CUR; $('mInc').textContent = fm(d.income); $('mExp').textContent = fm(d.expense); $('mNet').textContent = fm(d.net); $('h_amt').value = fm(d.net) + ' บาท';
+  const d = CUR; $('mInc').textContent = fm(d.income); $('mExp').textContent = fm(d.expense); $('mNet').textContent = fm(d.net); $('h_amt').value = d.all ? '' : fm(d.net) + ' บาท';
   const row = e => `<tr><td>${fd(e.date)}</td><td>${esc(e.category)}${e.detail ? ' – ' + esc(e.detail) : ''}</td><td class="r ${e.type === 'รายรับ' ? 'inc' : 'exp'}">${fm(e.amount)}</td></tr>`;
   const none = '<tr><td colspan="3" style="color:#78909c;text-align:center">ไม่มีรายการ</td></tr>';
   const inc = d.entries.filter(e => e.type === 'รายรับ'), exp = d.entries.filter(e => e.type === 'รายจ่าย');
@@ -704,10 +719,13 @@ function renderMonth() {
   pie2('mPieInc', by('รายรับ')); pie2('mPieExp', by('รายจ่าย'));
   const p = ymOf($('mSel').value), sel = $('mSel').options[$('mSel').selectedIndex];
   $('mPer').textContent = sel ? '(' + sel.text + ')' : '';
-  const drawMem = () => { if (!p) return; const s = aggMem(p.y, p.m); $('mSav').textContent = fm(s.sav); $('mLoan').textContent = fm(s.loans); pie2('mPieMem', s.o); };
+  const drawMem = () => { if (!p && !d.all) return; let s;
+    if (d.all) { const t = { entry: 0, saving: 0, loan: 0, emer: 0 }; for (let y = Y0; y <= Y1; y++) { const a = aggMem(y, 0); Object.keys(t).forEach(k => t[k] += a[k]); }
+      const o = {}; Object.keys(KIND).forEach(k => o[KIND[k]] = t[k]); s = { o, sav: t.entry + t.saving, loans: t.loan + t.emer }; }
+    else s = aggMem(p.y, p.m); $('mSav').textContent = fm(s.sav); $('mLoan').textContent = fm(s.loans); pie2('mPieMem', s.o); };
   $('mMemHint').textContent = 'กำลังโหลดข้อมูลเงินออม–เงินกู้ของสมาชิก...';
   Promise.all([loadMemberTx(), loadFund()]).then(() => { $('mMemHint').textContent = ''; drawMem(); }).catch(e => { $('mMemHint').textContent = 'โหลดข้อมูลสมาชิกไม่สำเร็จ'; });
-  $('mHand').innerHTML = `<dt>ผู้ส่งเงินเก็บ</dt><dd>${who(0, 1, 2, 3)}</dd><dt>วันที่ส่งเงิน</dt><dd>${fd(h[4]) || '-'}</dd><dt>ผู้รับเงินเก็บ</dt><dd>${who(5, 6, 7, 8)}</dd><dt>วันที่รับเงิน</dt><dd>${fd(h[9]) || '-'}</dd>`;
+  $('mHand').innerHTML = d.all ? '<dd>เลือกเดือนใดเดือนหนึ่งเพื่อดูหรือบันทึกการส่งเก็บเงิน</dd>' : `<dt>ผู้ส่งเงินเก็บ</dt><dd>${who(0, 1, 2, 3)}</dd><dt>วันที่ส่งเงิน</dt><dd>${fd(h[4]) || '-'}</dd><dt>ผู้รับเงินเก็บ</dt><dd>${who(5, 6, 7, 8)}</dd><dt>วันที่รับเงิน</dt><dd>${fd(h[9]) || '-'}</dd>`;
 }
 function fillCats() { const l = $('e_type').value === 'รายรับ' ? INC : EXP; $('e_cat').innerHTML = l.map(c => `<option>${c}</option>`).join(''); catChange(); }
 function catChange() { const o = /อื่นๆ/.test($('e_cat').value); $('e_det').required = o; $('e_dl').textContent = o ? 'ระบุรายละเอียด (จำเป็น)' : 'รายละเอียด'; }
@@ -715,7 +733,7 @@ $('entForm').addEventListener('submit', async e => {
   e.preventDefault(); busy(true);
   try { const r = await run('addEntry', { date: $('e_date').value, type: $('e_type').value, category: $('e_cat').value, detail: $('e_det').value.trim(), amount: +$('e_amt').value, note: $('e_note').value.trim() }, CODE);
     busy(false); FUNDP = null; toast('บันทึกลงชีตเรียบร้อย'); $('e_amt').value = $('e_det').value = $('e_note').value = '';
-    const ms = await run('getMonths'); $('mSel').innerHTML = ms.map(m => `<option value="${m.ym}">${m.label}</option>`).join(''); $('mSel').value = r.ym; loadMonth(r.ym);
+    const ms = await run('getMonths'); $('mSel').innerHTML = monthOpts(ms); $('mSel').value = r.ym; loadMonth(r.ym);
   } catch (x) { fail(x); }
 });
 $('handForm').addEventListener('submit', async e => {
