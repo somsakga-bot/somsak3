@@ -158,7 +158,8 @@ tbody tr:nth-child(even){background:#f7fbf6}tr.click{cursor:pointer}tr.click:hov
   <div class="card">
     <h2>ข้อมูลและธุรกรรมของสมาชิก</h2>
     <div class="row" style="margin:0 0 12px"><input id="q" placeholder="ค้นหาชื่อ นามสกุล หรือเลขที่สมาชิก" style="max-width:360px" oninput="renderMembers()"><button class="btn mar" onclick="newMember()">+ เพิ่มสมาชิกใหม่</button></div>
-    <div class="tbl"><table><thead><tr><th>เลขที่</th><th>ชื่อ-นามสกุล</th><th>เบอร์โทร</th><th class="r">เงินแรกเข้า</th><th class="r">เงินออม</th><th class="r">รวมเงิน</th><th class="r">กู้ทั่วไป</th><th class="r">กู้ฉุกเฉิน</th></tr></thead><tbody id="memBody"></tbody><tfoot id="memFoot"></tfoot></table></div>
+    <div class="tbl"><table><thead><tr><th>เลขที่</th><th>ชื่อ-นามสกุล</th><th>เบอร์โทร</th><th class="r">เงินแรกเข้า</th><th class="r">เงินออม</th><th class="r">รวมเงินออม</th><th class="r">กู้ทั่วไป</th><th class="r">กู้ฉุกเฉิน</th></tr></thead><tbody id="memBody"></tbody><tfoot id="memFoot"></tfoot></table></div>
+    <div class="hint" id="memHint"></div>
   </div>
 </section>
 
@@ -380,7 +381,15 @@ function bindAC(nameId, noId, onPick) {
 }
 const splitName = s => { s = String(s || '').trim(); const i = s.indexOf(' '); return i < 0 ? [s, ''] : [s.slice(0, i), s.slice(i + 1).trim()]; };
 function fillDatalist() { $('memList').innerHTML = MEMBERS.map(m => `<option value="${esc(m.first + ' ' + m.last)}">${esc(m.no)}</option>`).join(''); }
-async function loadMembers() { try { MEMBERS = await run('getMembers'); fillDatalist(); renderMembers(); } catch (e) { fail(e); } }
+async function loadMembers() {
+  try { MEMBERS = await run('getMembers'); fillDatalist(); renderMembers(); } catch (e) { return fail(e); }
+  $('memHint').textContent = 'กำลังรวมยอดเงินออมและเงินกู้จากประวัติทุกเดือน...';
+  try {
+    await loadMemberTx(); renderMembers();
+    const miss = MEMBERS.filter(m => !MLOG[m.no]).length;
+    $('memHint').textContent = 'เงินแรกเข้า 50 บาทต่อคน ไม่รวมในเงินออม' + (miss ? ` · โหลดประวัติไม่สำเร็จ ${miss} คน (แสดงยอดจากทะเบียนสมาชิก)` : '');
+  } catch (e) { $('memHint').textContent = 'โหลดประวัติไม่สำเร็จ ยอดที่แสดงมาจากทะเบียนสมาชิก'; }
+}
 
 // ---------- หน้าหลัก + กราฟ ----------
 const PAL = ['#2e7d32','#0277bd','#ef6c00','#8b1a3f','#6a1b9a','#00838f','#f9a825','#5d4037'];
@@ -421,7 +430,7 @@ async function pool(items, n, fn) {
   await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) { const k = i++; try { out[k] = await fn(items[k]); } catch (e) { out[k] = null; } } }));
   return out;
 }
-let FUND = {}, FUNDP = null, MTX = [], MTXP = null;
+let FUND = {}, FUNDP = null, MTX = [], MTXP = null, MLOG = {};
 // รายการรายรับ-รายจ่ายของกองทุนทุกเดือนในปี 2569–2575
 function loadFund(force) {
   if (force || !FUNDP) FUNDP = (async () => {
@@ -442,6 +451,7 @@ function loadMemberTx(force) {
   if (force || !MTXP) MTXP = (async () => {
     const mem = await run('getMembers'); MEMBERS = mem; fillDatalist();
     const logs = await pool(mem, 5, m => run('getMemberLog', m.no));
+    MLOG = {}; mem.forEach((m, i) => { MLOG[m.no] = logs[i]; });
     const tx = [];
     mem.forEach((m, i) => {
       const got = {};
@@ -528,30 +538,35 @@ function renderSummary() {
 }
 
 // ---------- รายชื่อสมาชิก ----------
-// เงินออมสะสม = รวมเงินเดิม − เงินแรกเข้า ; รวมเงิน = เงินแรกเข้า + เงินออม
-const savOf = m => Math.max(0, (+m.total || 0) - (+m.firstDeposit || 0));
-const totOf = m => (+m.firstDeposit || 0) + savOf(m);
+// เงินแรกเข้า 50 บาททุกคน ไม่นำไปรวมกับเงินออม
+const FEE = 50;
+// รวมยอดตามประเภทจากประวัติธุรกรรมทุกเดือน
+const logSum = (m, k) => (MLOG[m.no] || []).reduce((a, l) => a + (kindOf(l.type) === k ? +l.amount || 0 : 0), 0);
+// ถ้าประวัติไม่ครบ ใช้ยอดสะสมในทะเบียนสมาชิกแทน (เลือกยอดที่มากกว่า ไม่บวกซ้ำ)
+const savOf = m => Math.max(logSum(m, 'saving'), (+m.total || 0) - (+m.firstDeposit || 0));
+const loanOf = m => logSum(m, 'loan') || +m.loan || 0;
+const emerOf = m => logSum(m, 'emer') || +m.emer || 0;
 function renderMembers() {
   const q = $('q').value.trim();
   const rows = MEMBERS.filter(m => !q || (m.no + m.first + ' ' + m.last).includes(q));
-  $('memBody').innerHTML = rows.length ? rows.map(m => `<tr class="click" onclick="showMember('${esc(m.no)}')"><td>${esc(m.no)}</td><td>${esc(m.prefix + m.first + ' ' + m.last)}</td><td>${esc(m.phone)}</td><td class="r">${fm(m.firstDeposit)}</td><td class="r">${fm(savOf(m))}</td><td class="r"><b>${fm(totOf(m))}</b></td><td class="r">${fm(m.loan)}</td><td class="r">${fm(m.emer)}</td></tr>`).join('')
+  $('memBody').innerHTML = rows.length ? rows.map(m => `<tr class="click" onclick="showMember('${esc(m.no)}')"><td>${esc(m.no)}</td><td>${esc(m.prefix + m.first + ' ' + m.last)}</td><td>${esc(m.phone)}</td><td class="r">${fm(FEE)}</td><td class="r">${fm(savOf(m))}</td><td class="r"><b>${fm(savOf(m))}</b></td><td class="r">${fm(loanOf(m))}</td><td class="r">${fm(emerOf(m))}</td></tr>`).join('')
     : '<tr><td colspan="8" style="text-align:center;color:#78909c">ไม่พบข้อมูล</td></tr>';
   const sum = k => rows.reduce((a, m) => a + k(m), 0);
-  $('memFoot').innerHTML = rows.length ? `<tr><td colspan="3">รวม ${fm(rows.length)} คน</td><td class="r">${fm(sum(m => +m.firstDeposit || 0))}</td><td class="r">${fm(sum(savOf))}</td><td class="r">${fm(sum(totOf))}</td><td class="r">${fm(sum(m => +m.loan || 0))}</td><td class="r">${fm(sum(m => +m.emer || 0))}</td></tr>` : '';
+  $('memFoot').innerHTML = rows.length ? `<tr><td colspan="3">รวม ${fm(rows.length)} คน</td><td class="r">${fm(FEE * rows.length)}</td><td class="r">${fm(sum(savOf))}</td><td class="r">${fm(sum(savOf))}</td><td class="r">${fm(sum(loanOf))}</td><td class="r">${fm(sum(emerOf))}</td></tr>` : '';
 }
 const thumb = (u, sz) => { const m = String(u || '').match(/\/d\/([^/]+)/); return m ? `https://drive.google.com/thumbnail?id=${m[1]}&sz=w${sz || 300}` : ''; };
 async function showMember(no) {
   const m = MEMBERS.find(x => x.no === no); if (!m) return;
   $('detBox').innerHTML = '<p>กำลังโหลด...</p>'; $('detM').classList.add('open');
-  let log = []; try { log = await run('getMemberLog', no); } catch (e) { }
+  let log = []; try { log = await run('getMemberLog', no); MLOG[no] = log; } catch (e) { }
   const img = (u, t) => u ? `<a href="${esc(u)}" target="_blank" rel="noopener"><img class="thumb" src="${thumb(u)}" alt="${t}"></a>` : '<div class="thumb"></div>';
   $('detBox').innerHTML = `<h2 style="margin-top:0;color:var(--g)">สมาชิกเลขที่ ${esc(m.no)} — ${esc(m.prefix + m.first + ' ' + m.last)}</h2>
   <div class="row" style="margin-top:0">${img(m.photo, 'รูปถ่าย')}${img(m.idcard, 'สำเนาบัตร')}</div>
   <dl class="kv" style="margin-top:12px">
    <dt>วันที่สมัคร</dt><dd>${fd(m.applyDate)}</dd><dt>วันเดือนปีเกิด</dt><dd>${fd(m.birth)}</dd><dt>ที่อยู่</dt><dd>${esc(m.address)}</dd><dt>เบอร์โทร</dt><dd>${esc(m.phone)}</dd>
-   <dt>เงินแรกเข้า</dt><dd>${fm(m.firstDeposit)} บาท</dd><dt>เงินออมสะสม</dt><dd>${fm(savOf(m))} บาท</dd><dt>เงินออมล่าสุด</dt><dd>${fm(m.saving)} บาท ${m.savingDate ? '(' + fd(m.savingDate) + ')' : ''}</dd>
-   <dt>รวมเงิน (แรกเข้า+ออม)</dt><dd><b>${fm(totOf(m))} บาท</b></dd>
-   <dt>กู้ทั่วไป</dt><dd>${fm(m.loan)} บาท ${m.loanDate ? '(' + fd(m.loanDate) + ')' : ''}</dd><dt>กู้ฉุกเฉิน</dt><dd>${fm(m.emer)} บาท ${m.emerDate ? '(' + fd(m.emerDate) + ')' : ''}</dd>
+   <dt>เงินแรกเข้า</dt><dd>${fm(FEE)} บาท</dd><dt>เงินออมสะสม</dt><dd>${fm(savOf(m))} บาท</dd><dt>เงินออมล่าสุด</dt><dd>${fm(m.saving)} บาท ${m.savingDate ? '(' + fd(m.savingDate) + ')' : ''}</dd>
+   <dt>รวมเงินออม (ไม่รวมแรกเข้า)</dt><dd><b>${fm(savOf(m))} บาท</b></dd>
+   <dt>กู้ทั่วไป</dt><dd>${fm(loanOf(m))} บาท ${m.loanDate ? '(' + fd(m.loanDate) + ')' : ''}</dd><dt>กู้ฉุกเฉิน</dt><dd>${fm(emerOf(m))} บาท ${m.emerDate ? '(' + fd(m.emerDate) + ')' : ''}</dd>
    <dt>ผู้ค้ำที่ 1</dt><dd>${esc((m.g1First + ' ' + m.g1Last).trim())} ${m.g1No ? '(เลขที่ ' + esc(m.g1No) + ')' : ''}</dd>
    <dt>ผู้ค้ำที่ 2</dt><dd>${esc((m.g2First + ' ' + m.g2Last).trim())} ${m.g2No ? '(เลขที่ ' + esc(m.g2No) + ')' : ''}</dd>
    <dt>หมายเหตุ</dt><dd>${esc(m.note)}</dd></dl>
@@ -572,7 +587,7 @@ function openForm(mode, m) {
   if (mode === 'new') {
     const mx = MEMBERS.reduce((a, x) => Math.max(a, parseInt(x.no, 10) || 0), 0);
     $('f_apply').value = today(); $('f_no').value = String(mx + 1).padStart(3, '0'); $('f_moo').value = '1'; $('f_tambon').value = 'แสลง';
-    $('f_g1n').value = $('f_g2n').value = '';
+    $('f_g1n').value = $('f_g2n').value = ''; $('f_dep').value = FEE;
   } else {
     const set = (i, v) => $(i).value = v == null ? '' : v;
     set('f_apply', m.applyDate); set('f_no', m.no); set('f_prefix', m.prefix); set('f_first', m.first); set('f_last', m.last); set('f_birth', m.birth); set('f_phone', m.phone);
